@@ -1,47 +1,93 @@
+import { useContext, useState, useEffect } from 'react';
+import SettingsContext from '../../settings/settignsContext';
 
-import { Platform } from 'react-native';
+export const useDynamicStyles = (webviewRef) => {
+    const [settings] = useContext(SettingsContext);
+    const [fontSize, setFontSize] = useState(26);
+    const [visibleLangues, setVisibleLangues] = useState([
+        { label: 'English', value: 'English' , checked: true },
+        { label: 'Arabic', value: 'Arabic' , checked: true },
+        { label: 'Coptic', value: 'Coptic' , checked: true },
+      ]);
 
-const fontUrl = Platform.select({
-    ios: "ArialCoptic.ttf",
-    android: "file:///android_asset/fonts/ArialCoptic.ttf",
-});
+    useEffect(() => {
+        if (settings.fontSize) {
+            setFontSize(settings.fontSize);
+            //webviewRef.current.injectJavaScript(`window.scrollTo(0, 0);`);
+            webviewRef.current.injectJavaScript(`paginateTables();`);
+            webviewRef.current.injectJavaScript(`hideOverlays()`);
+            webviewRef.current.injectJavaScript(`adjustOverlay()`);
+        
+        }
 
-const fontUrl2 = Platform.select({
-    ios: "./ArialCoptic.woff",
-    android: "file:///android_asset/fonts/ArialCoptic.woff",
-});
+        if (settings.languages) {
+            
+            setVisibleLangues(settings.languages);
+        }
+    }, [settings.fontSize , settings.languages]);
+
+    const cssStyles = `
+* {
+    -webkit-touch-callout: none; /* iOS Safari */
+      -webkit-user-select: none; /* Safari */
+       -khtml-user-select: none; /* Konqueror HTML */
+         -moz-user-select: none; /* Old versions of Firefox */
+          -ms-user-select: none; /* Internet Explorer/Edge */
+              user-select: none; /* Non-prefixed version, currently supported by Chrome, Opera and Firefox */
+}
+
+:root {
+ --fontSize: 26px;
+}
 
 
-export const cssStyles = `
 html {
-    background-color: black;
+ background-color: black;
 }
 
 @font-face {
-    font-family: "Arial Coptic";
-    src: 
-        url("${fontUrl}") format("woff2"),
-        url("${fontUrl2}") format("woff"),
-        url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/ArialCoptic.ttf") format('truetype');
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
+ font-family: "Arial Coptic";
+ src: 
+     url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/ArialCoptic.woff2") format("woff2"),
+     url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/ArialCoptic.woff") format("woff"),
+     url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/ArialCoptic.ttf") format('truetype');
+ font-weight: normal;
+ font-style: normal;
+ font-display: swap;
 }
 @font-face {
-    font-family: "EB Garamond";
-    src: 
-    url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/EBGaramond.woff2") format('woff2'),
-    url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/EBGaramond.woff") format('woff'),
-    url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/EBGaramond.ttf") format('truetype');
-    font-weight: normal;
-    font-style: normal;
+ font-family: "EB Garamond";
+ src: 
+ url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/EBGaramond.woff2") format('woff2'),
+ url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/EBGaramond.woff") format('woff'),
+ url("https://cdn.jsdelivr.net/gh/minaazer/LiturgicalBooks@main/EBGaramond.ttf") format('truetype');
+ font-weight: normal;
+ font-style: normal;
 }
 
 table {
 page-break-before: always; /* Use for older browsers */
 break-before: page; /* Modern browsers */
-margin-top: 15px;
+margin-top: 5px;
 margin-bottom: 15px;
+display: flex;
+height: 100vh;
+width: 100% !important;
+table-layout: fixed;
+border-collapse: collapse;
+
+}
+
+tr {
+ display: flex;
+ flex-direction: row;
+ width: '100vw' !important;
+}
+
+td {
+    display: flex;
+    flex-direction: column;
+    
 }
 
 /* Handle first table to avoid first-page break */
@@ -49,39 +95,127 @@ table:first-of-type {
 page-break-before: auto;
 break-before: auto;
 }
-span {
-    font-size: 30px;
+
+
+.caption {
+    font-size: ${fontSize}vw;
     font-family: 'EB Garamond' !important;
-    color: yellow;
+    color:  yellow;
+    width: '100%' !important;
+    display: block;
+    text-align: center;
+
+}
+.coptic-caption {
+    font-family: 'Arial Coptic' !important;
 }
 
 body {
-    // overflow: hidden;
-    color: white;
-    font-size: 26px;
-
+ overflow: hidden;
+ color: white;
+ font-size: ${fontSize}vw;
+ width: '100%' !important;
 }
 
+.north {
+    color: white;
+}
+
+.south {
+    color: rgba(173, 216, 230);
+}
 
 .arabic {
     text-align: right;
-    direction: rtl;
-    font-size: 30px;
+    direction: rtl !important;
+    font-size: ${fontSize}vw;
     vertical-align: top ;
     padding-bottom: 10px;
-    width:26%;
+    text-align: justify;
+    padding-left: 10px;
+    display: ${settings.languages && !visibleLangues[1].checked ? 'none' : 'flex'};
+    flex: 3;
+
 }
 
 .coptic {
-    font-size: 30px;
+    font-size: ${fontSize}vw;
     vertical-align: top ;
     font-family: 'Arial Coptic' !important;
+    border-right: 1px solid rgba(211, 211, 211, 0.3)
+    ; 
+    padding-right: 10px;
+    padding-left: 15px;
+    text-align: justify;
+    display: ${settings.languages && !visibleLangues[2].checked ? 'none' : 'flex'};
+    flex: 5;
+
 }
 .english {
-    font-size: 30px;
+    font-size: ${fontSize}vw;
     vertical-align: top ;
     font-family: 'EB Garamond' !important;
     padding-right: 10px;
+    border-right: 1px solid rgba(252, 248, 215, 0.3); 
+    text-align: justify;
+    display: ${settings.languages && !visibleLangues[0].checked ? 'none' : 'flex'};
+    flex: 4;
+}
+
+.enPhonics {
+    font-size: ${fontSize}vw;
+    vertical-align: top ;
+    font-family: 'EB Garamond' !important;
+    padding-right: 10px;
+    border-right: 1px solid rgba(252, 248, 215, 0.3); 
+    text-align: justify;
+    display: ${settings.languages && !visibleLangues[0].checked ? 'none' : 'flex'};
+    flex: 1;
+    color: #FDFD96 !important;
+}
+
+.arPhonics {
+        text-align: right;
+        direction: rtl !important;
+        font-size: ${fontSize}vw;
+        vertical-align: top ;
+        padding-bottom: 10px;
+        text-align: justify;
+        padding-left: 10px;
+        display: ${settings.languages && !visibleLangues[1].checked ? 'none' : 'flex'};
+        flex: 1;
+        color: #FDFD96 !important;
     
 }
-`;
+
+.refrain {
+    color: #FDFD96 !important;
+}
+    
+
+
+#drawer {
+ position: fixed;
+ top: 0;
+ right: 0;
+ bottom: 0;
+ width: 300px;
+ background-color: #fff;
+ box-shadow: -2px 0 2px rgba(0, 0, 0, 0.2);
+ transform: translateX(100%);
+ transition: transform 0.3s ease-in-out;
+}
+
+#drawer.open {
+ transform: translateX(0);
+}
+
+#drawer-toggle {
+ position: absolute;
+ top: 10px;
+ right: 10px;
+}`;
+
+    return cssStyles;
+};
+

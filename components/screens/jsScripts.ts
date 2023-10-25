@@ -1,169 +1,351 @@
-
 export const htmlRenderScript = `
 
-
-
-var startX, startY;
-window.startingRows = window.startingRows || [];
-var largeRowScrollPosition = 0;
-var lastVisibleRow = 0;
 window.onload = function() {
+    extractTableTitlesAndIds();
+    paginateTables();
     adjustOverlay();
 }
 
-/*function createOverlay(height, top) {
-    var overlay = document.getElementById('overlay');
-    if (!overlay) {
-        overlay = document.createElement('div');
-        overlay.id = 'overlay';
-        document.body.appendChild(overlay);
-    }
-    overlay.style.height = height + 'px';
-    overlay.style.top = top + 'px'; // Set the top value for the overlay
-    overlay.style.position = 'fixed';
-    overlay.style.left = '0';
-    overlay.style.width = '100%';
-    overlay.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
-    overlay.style.display = 'block'; // Ensure it is visible
-}
+function paginateTables() {
 
-function hideOverlay() {
-    var overlay = document.getElementById('overlay');
-    if (overlay) {
-        overlay.style.display = 'none'; // Hide the overlay
-    }
-}
-*/
-document.addEventListener('touchstart', function(e) {
-    startX = e.touches[0].clientX;
-    startY = e.touches[0].clientY;
-}, false);
-document.addEventListener('touchend', function(e) {
-    var endX = e.changedTouches[0].clientX;
-    var endY = e.changedTouches[0].clientY;
-    // First, always check for a plus sign tap.
-    if (checkForPlusSignClick(endX, endY)) {
-        // Plus sign was tapped, do nothing else.
-        return;
-    }
-    // It is a tap, not a swipe.
-    if (Math.abs(startX - endX) < 10 && Math.abs(startY - endY) < 10) {
-        if (endX < window.innerWidth / 2) {
-            // Left side tapped
-            scrollToPreviousRow();
-        } else if (endX > window.innerWidth / 2) {
-            // Right side tapped
-            scrollToNextRow();
+    const viewportHeight = window.innerHeight;
+    let pages = [];
+    let currentPage = [];
+    let currentPageHeight = 0;
+    let pagesPerRow = [];
+    pagesPerRow.push(1);
+    
+    document.querySelectorAll('table').forEach(table => {
+      // Check if the table has a caption and get its height
+      const caption = table.querySelector('caption');
+      const captionHeight = caption ? caption.getBoundingClientRect().height : 0;
+      let remainder = 0;
+        // If adding the caption causes the page to exceed viewport height, start a new page
+        if (caption && captionHeight) {
+          pages.push({currentPage: currentPage[0], pagesPerRow: pagesPerRow[pagesPerRow.length-1]});
+          currentPage = [caption.id];
+          currentPageHeight = captionHeight; // Start the new page with the caption's height
+          pagesPerRow.push(1);
+
         }
-    }
-}, false);
 
-function checkForPlusSignClick(x, y) {
-    var plusSigns = document.querySelectorAll('.toggle');
-    var wasPlusSignClicked = false;
-    plusSigns.forEach(function(plusSign) {
-        var boundingBox = plusSign.getBoundingClientRect();
-        if (x >= boundingBox.left && x <= boundingBox.right && y >= boundingBox.top && y <= boundingBox
-            .bottom) {
-            toggleTable(plusSign.dataset.tableId);
-            wasPlusSignClicked = true;
+        table.querySelectorAll('tr').forEach(row => {
+            const rowHeight = row.getBoundingClientRect().height;
+            if (pagesPerRow[pagesPerRow.length-1] > 1) {
+              if (remainder > 0 && rowHeight + remainder <= viewportHeight) {
+                remainder += rowHeight;
+                currentPage.push(row.id);
+              } else {
+
+                remainder = 0;
+                pages.push({currentPage: currentPage[0], pagesPerRow: pagesPerRow[pagesPerRow.length-1]});
+                pagesPerRow.push(1);
+                currentPage = [row.id];
+              } 
+            } else {
+
+
+          
+              if (currentPageHeight + rowHeight <= viewportHeight) {
+                  currentPage.push(row.id);
+                  currentPageHeight += rowHeight;
+
+              } else if (caption && currentPage[0] && currentPage.length === 1 && currentPage[0] === caption.id && ((currentPageHeight + rowHeight) > viewportHeight)) {
+                  
+                  pagesPerRow.push (Math.ceil(rowHeight / (viewportHeight)));
+                  fullPages = Math.floor((rowHeight + captionHeight) / (viewportHeight));
+                  remainder = rowHeight + captionHeight - (fullPages * viewportHeight); // Calculate the height remaining after all full pages.
+                  currentPage.push(row.id);
+                  currentPageHeight = remainder;
+
+              } else if ( rowHeight >= viewportHeight) {
+                pages.push({currentPage: currentPage[0], pagesPerRow: pagesPerRow[pagesPerRow.length-1]});
+                pagesPerRow.push (Math.ceil(rowHeight / (viewportHeight)));
+                fullPages = Math.floor(rowHeight / (viewportHeight));
+                remainder = rowHeight - (fullPages * viewportHeight); // Calculate the height remaining after all full pages.
+                currentPage = [row.id];
+                currentPageHeight = remainder;
+                
+
+              } else {
+
+                pages.push({currentPage: currentPage[0], pagesPerRow: pagesPerRow[pagesPerRow.length-1]});
+                currentPage = [row.id];
+
+                  currentPageHeight = rowHeight;
+              }
+            }
+        });
+
+        if (currentPage.length) {
+          pages.push({currentPage: currentPage[0], pagesPerRow: pagesPerRow[pagesPerRow.length-1]});
+          currentPage = [];
+          currentPageHeight = 0;
         }
     });
-    return wasPlusSignClicked;
-}
 
-function scrollToNextRow() {
-    clearOverlays();
-    var rows = Array.from(document.querySelectorAll('tr[id^="table_"]'));
-    if (rows.length === 0) {
-        return; // Exit function if there are no rows
-    }
-    let firstPartiallyVisibleRow = null;
-    let rowRect = null; // Initialize rowRect outside of the loop
-    for (let i = 0; i < rows.length; i++) {
-        let rowRect = rows[i].getBoundingClientRect(); // Update rowRect within the loop
-       
-        // Initialize it outside of your function as zero or null
-        if (i === startingRows[startingRows.length - 1] && rowRect.bottom > window.innerHeight) {
-            // This check determines if you are on a row that doesn't fit on the screen
-            window.ReactNativeWebView.postMessage(JSON.stringify({key: 'Large Row DETECTED:  :', value: largeRowScrollPosition})); // Send the rowRect.bottom value to React Native
-            clearOverlays();
-                // Get a reference to your scroll container
-                let rowIdComponents = rows[i].id.split("_");
-                let tableId = 'table_' + rowIdComponents[1];
 
-                window.scrollBy(0, window.innerHeight);
-                let rowRect = rows[i].getBoundingClientRect(); // Update rowRect within the loop
-                if (rowRect.bottom > window.innerHeight) {
-                    clearOverlays();
-                } else
-                {      
-                   // handle the cutoff row 
-                    window.startingRows.push(i); // Push the current row index to the startingRows array
+    // Convert pages data to an array of Y-offsets for React Native to consume.
+    let yOffsetPages = [];
+    pages.forEach(page => {
+        const element = document.getElementById(page.currentPage);
+        const pagesinRow = page.pagesPerRow;
+    
+        if (element) {
+            let yOffset = element.getBoundingClientRect().top + window.scrollY;
+    
+            if (pagesinRow > 1) {
+                let increment = 0;
 
-                    adjustOverlay();
-                
+                // If the row spans more than one viewport, add additional offsets
+                for (let i = 0; i < pagesinRow; i++) {
+
+                    increment = yOffset + (i * viewportHeight); // Increase by the height of the viewport for each subsequent page
+
+                    yOffsetPages.push(increment);
                 }
-                return;
-
+            } else {
+                yOffsetPages.push(yOffset);
+            }
         }
-        // For other cases (not the large first row)
-        if (rowRect.top < window.innerHeight && rowRect.bottom > window.innerHeight) {
-            firstPartiallyVisibleRow = i;
-            break;
-        }
-    }
-    if (firstPartiallyVisibleRow !== null) {
-        window.startingRows.push(firstPartiallyVisibleRow);
-        lastVisibleRow = firstPartiallyVisibleRow;
-        rows[firstPartiallyVisibleRow].scrollIntoView(true);
-        let rowRect = rows[firstPartiallyVisibleRow].getBoundingClientRect(); // Update rowRect within the loop
-        if (rowRect.bottom > window.innerHeight) {
-            clearOverlays();
-        } else
-        {                
-            adjustOverlay();
+    });
+    
         
-        }
-    }
+    //sendMessage(JSON.stringify({type: 'debug', data: pages}));
+
+    window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'PAGINATION_DATA', data: yOffsetPages }));
 }
+
+
+
+
+
+
+    function extractTableTitlesAndIds() {
+      var tables = document.querySelectorAll('table');
+      var titlesAndIds = [];
+      tables.forEach((table, index) => {
+        const caption = table.querySelector('caption');
+        var title = caption ? caption.innerText : table.getAttribute('id');
+        var id = table.getAttribute('id') || 'generated-id-' + index;
+        table.id = id; // Ensure every table has an ID
+        titlesAndIds.push({title, id});
+      });
+      
+      sendMessage(JSON.stringify({type: 'TABLES_INFO', data: titlesAndIds}));
+
+    }
+
+
+    paginateTables();
+
+
+function sendMessage(message) {
+    if (isSendingMessage) {
+      messageQueue.push(message);
+
+    } else {
+      isSendingMessage = true;
+      window.ReactNativeWebView.postMessage(message);
+    }
+  }
+  
+  // This function is called when an acknowledgment is received
+  function onMessageAcknowledged() {
+
+    isSendingMessage = false;
+    if (messageQueue.length) {
+      sendMessage(messageQueue.shift());
+    }
+  }
+  
+  window.addEventListener('message', function(event) {
+    let data;
+    try {
+      data = JSON.parse(event.data);
+
+    } catch (error) {
+      return;  // not a valid JSON message
+    }
+  
+    if (data && data.type === 'ACKNOWLEDGED') {
+
+      onMessageAcknowledged();
+    }
+  });
+  
+
+  
+// Handle swipe gestures
+var largeRowScrollPosition = 0; // Initialize the largeRowScrollPosition variable
+var lastVisibleRow = 0; // Initialize the lastVisibleRow variable
+var currentTable = 'table_0'; // Initialize the currentTable variable
+
+let messageQueue = [];
+let isSendingMessage = false;
+
+
+
+
+// Handle overlay
+
 function adjustOverlay() {
     clearOverlays();
     var rows = Array.from(document.querySelectorAll('tr[id^="table_"]'));
     var overlayVisible = false;
-    for (let i = 0; i < rows.length; i++) {
-        let rowRect = rows[i].getBoundingClientRect();
-        // Check if the row is partially visible
-        if (rowRect.top < window.innerHeight && rowRect.bottom > window.innerHeight) {
-            //var dynamicHeight = window.innerHeight - rowRect.top; // This should cover the space from the row top to viewport bottom
-            //createOverlay(dynamicHeight, rowRect.top);
-            // Get the tableId and rowId from the first partially visible row
-            let rowIdComponents = rows[i].id.split("_");
-            window.ReactNativeWebView.postMessage(JSON.stringify({
-                key: 'ADJUST rowIdComponents in:  :',
-                value: rowIdComponents
-            }));
-            let tableId = rowIdComponents[1];
-    
-            let rowId = rowIdComponents[3];
-        
+    var firstVisibleRow = null;
+    var firstVisibleRowTable = null;
+    var firstVisibleRowPreviousTable = -1;
+    var firstVisibleRowCaptionHeight = null;
+    var firstVisibleRowHeight = null;
+    var startRow = null;
+    var lastStartRow = null;
+    var currentTable = null;
 
-            // Pass both tableId and rowId to the setOverlayOnRow function
-            setOverlayOnRow(tableId, rowId);
-            overlayVisible = true;
+    for (let i = 0; i < rows.length; i++) {
+        var rowIdComponents = rows[i].id.split("_");
+        var tableId = 'table_' + rowIdComponents[1];
+
+        let rowRect = rows[i].getBoundingClientRect();
+        let firstVisibleRowHeight = null;
+        
+        // If row starts before the top and ends after the bottom, clear overlay
+        if (rowRect.top < 0 && rowRect.bottom > window.innerHeight) {
+            sendMessage(JSON.stringify({type: '1st if', data: 'row starts before ends after'}));
+            clearOverlays();
+            overlayVisible = null;
             break;
         }
+        
+        // Check if the row is the first visible row
+        if (rowRect.top >= 0 || (rowRect.top < 0 && rowRect.bottom > 1)) {
+            if (!firstVisibleRow) {
+                sendMessage(JSON.stringify({type: '2nd if', data: 'setting 1st visible row'}));
+                sendMessage(JSON.stringify({type: '2nd if row id', data: rows[i].id}));
+                firstVisibleRow = rows[i];
+                let idComponents = rows[i].id.split("_");
+                firstVisibleRowTable = idComponents[1];
+                if (i>0) {
+                    let idComponents2 = rows[i-1].id.split("_");
+                    firstVisibleRowPreviousTable = idComponents2[1];
+                    sendMessage(JSON.stringify({type: '2nd if row prevtable', data: firstVisibleRowPreviousTable}));
+                }
+                firstVisibleRowHeight = rowRect.bottom - rowRect.top;  
+                //sendMessage(JSON.stringify({type: '2nd if row height', data: firstVisibleRowHeight}));
+                //sendMessage(JSON.stringify({type: '2nd if row height', data: window.innerHeight}));
+                //sendMessage(JSON.stringify({type: '2nd if row height', data:  document.getElementById('caption_table_' + firstVisibleRowTable).getBoundingClientRect().height}));
+
+                
+                currentTable = tableId;
+
+            }
+        }
+
+        // Check if the first visible row is longer than the viewport
+        if (firstVisibleRow && firstVisibleRowHeight > window.innerHeight && rowRect.bottom > window.innerHeight) {
+            sendMessage(JSON.stringify({type: '3rd if', data: '1st visible row is longer than viewport'}));
+            sendMessage(JSON.stringify({type: '3rd if row id', data: rows[i].id}));
+            sendMessage(JSON.stringify({type: '3rd if row bottom', data: rowRect.bottom}));
+            // If the first visible row is longer than the viewport, skip creating the overlay and break
+            clearOverlays();
+            overlayVisible = null;
+
+            break;
+        }
+       
+        
+
+        // check if firstvisible row is from the next table and longer than the viewport when added to caption
+        if (firstVisibleRow && firstVisibleRowPreviousTable && firstVisibleRowHeight
+            && firstVisibleRowTable !== firstVisibleRowPreviousTable 
+            && rowRect.top > 0  && rowRect.bottom > window.innerHeight) {
+            sendMessage(JSON.stringify({type: '4th if', data: '1st visible row is from next table'}));
+            // If the first visible row is longer than the viewport, skip creating the overlay and break
+            clearOverlays();
+            overlayVisible = null;
+            firstVisibleRow = null;
+            firstVisibleRowTable = null;
+            firstVisibleRowPreviousTable = null;
+            firstVisibleRowCaptionHeight = null;
+            break;
+            
+        }
+
+        // check if the row is from the next table
+        
+        if (rowRect.top > 0 && rowRect.bottom > window.innerHeight && currentTable !== tableId) {
+            sendMessage(JSON.stringify({type: '5th if', data: 'row is from next table'}));
+            let rowIdComponents = rows[i].id.split("_");
+            let tableId = rowIdComponents[1];
+            let rowId = rowIdComponents[3];
+            sendMessage(JSON.stringify({type: 'TABLE_CHANGED', data: tableId}));
+            let caption = document.getElementById('caption_table_' + tableId);
+
+           
+            setOverlayOnTable(tableId);
+            overlayVisible = true;
+
+            break;
+          }
+
+          // Check if the row is partially visible
+          if (rowRect.top < window.innerHeight && rowRect.bottom > window.innerHeight) {
+              sendMessage(JSON.stringify({type: '6th if', data: 'row is partially visible'}));
+              // Get the tableId and rowId from the first partially visible row
+              let rowIdComponents = rows[i].id.split("_");
+              let tableId = rowIdComponents[1];
+              let rowId = rowIdComponents[3];
+              // Pass both tableId and rowId to the setOverlayOnRow function
+              setOverlayOnRow(tableId, rowId);
+              overlayVisible = true;
+              break;
+          }
     }
     if (!overlayVisible) {
-        // If no partially visible row is found, hide the overlay
-        hideOverlay();
+        // If no partially visible row is found or the first visible row is longer than the viewport, hide the overlay
+        clearOverlays();
     }
 }
 
+
+// Apply overlay to a caption
+function setOverlayOnCaption(tableId, captionId) {
+    var caption = document.getElementById('caption_table_' + tableId);
+    if (caption) {
+        var captionRect = caption.getBoundingClientRect();
+        var overlay = document.createElement('div');
+        overlay.id = 'overlay_' + tableId + '_caption';
+        overlay.style.position = 'absolute';
+        overlay.style.top = (window.scrollY + captionRect.top) + 'px';
+        overlay.style.left = captionRect.left + 'px';
+        overlay.style.width = captionRect.width + 'px';
+        overlay.style.height = captionRect.height + 'px';
+        overlay.style.backgroundColor = 'black'; // Adjust as needed
+        document.body.appendChild(overlay);
+    }
+}
+
+// Apply overlay to a table
+function setOverlayOnTable(tableId) {
+    var table = document.getElementById('table_' + tableId);
+    if (table) {
+        var tableRect = table.getBoundingClientRect();
+        var overlay = document.createElement('div');
+        overlay.id = 'overlay_' + tableId;
+        overlay.style.position = 'absolute';
+        overlay.style.top = (window.scrollY + tableRect.top) + 'px';
+        overlay.style.left = tableRect.left + 'px';
+        overlay.style.width = '100%';
+        overlay.style.height = tableRect.height + 'px';
+        overlay.style.backgroundColor = 'black'; // Adjust as needed
+        document.body.appendChild(overlay);
+    }
+}
+
+// Apply overlay to a row
 function setOverlayOnRow(tableId, rowId) {
-    window.ReactNativeWebView.postMessage(JSON.stringify([{key: 'SETOVERLAY TableId:  :', value: tableId},{ key: 'RowId:  :', value: rowId}]));
     var row = document.getElementById('table_' + tableId + '_row_' + rowId);
-    window.ReactNativeWebView.postMessage(JSON.stringify({key: 'row:  :', value: row}));
+
     if (row) {
 
         var tds = row.querySelectorAll('td');
@@ -174,16 +356,32 @@ function setOverlayOnRow(tableId, rowId) {
             overlay.style.position = 'absolute';
             overlay.style.top = (window.scrollY + tdRect.top) + 'px';
             overlay.style.left = tdRect.left + 'px';
-            overlay.style.width = tdRect.width + 'px';
+            overlay.style.width = '100%';
             overlay.style.height = tdRect.height + 'px';
             overlay.style.backgroundColor = 'black'; // Adjust as needed
             document.body.appendChild(overlay);
         });
+        if (rowId == 0){
+            // overlay the toggle element
+            var toggleElement = document.getElementById('toggle_table_' + tableId);
+            var toggleRect = toggleElement.getBoundingClientRect();
+            var overlay = document.createElement('div');
+
+            overlay.id = 'overlay_toggle_' + tableId;
+            overlay.style.position = 'absolute';
+            overlay.style.top = (window.scrollY + toggleRect.top) + 'px';
+            overlay.style.left = toggleRect.left + 'px';
+            overlay.style.width = '100%';
+            overlay.style.height = toggleRect.height + 'px';
+            overlay.style.backgroundColor = 'black'; // Adjust as needed
+            document.body.appendChild(overlay); //
+        }
             
 
     }
 }
 
+// Remove all overlays
 function clearOverlays() {
     var overlays = document.querySelectorAll('div[id^="overlay_"]');
     overlays.forEach((overlay) => {
@@ -192,43 +390,5 @@ function clearOverlays() {
 }
 
 
-function scrollToPreviousRow() {
-    largeRowScrollPosition = 0;
-    var rows = Array.from(document.querySelectorAll('tr[id^="table_"]'));
-    window.startingRows.pop();
-    var lastStartRow = window.startingRows[window.startingRows.length - 1];
-    if (typeof lastStartRow !== 'undefined') {
-        rows[lastStartRow].scrollIntoView(true);
-    } else {
-        // If the lastStartRow is undefined, find the table title associated with the first row
-        var firstRow = document.querySelector('tr[id$="row_0"]'); // select the first row
-        if (firstRow) {
-            // Get the table id from the first row id
-            var tableId = firstRow.id.split('_')[1];
-            // Construct the toggle id
-            var toggleId = "toggle_table_" + tableId;
-            var tableTitle = document.getElementById(toggleId);
-            if (tableTitle) {
-                tableTitle.scrollIntoView(true);
-            } else {
-                // Fallback: if no title found, scroll to the first row
-                firstRow.scrollIntoView(true);
-            }
-        }
-    }
-    adjustOverlay();
-}
-
-function toggleTable(tableId, toggleElement) {
-    var table = document.getElementById(tableId);
-    var title = toggleElement.getAttribute('data-title'); // Getting the title from data-attribute
-    if (table.style.display === "none" || table.style.display === "") {
-        table.style.display = "table"; // or use 'block' or whatever default you prefer
-        toggleElement.textContent = "- " + title; // Update the text content with the title
-    } else {
-        table.style.display = "none";
-        toggleElement.textContent = "+ " + title; // Update the text content with the title
-    }
-}
 `
 
