@@ -1,13 +1,17 @@
 import { useContext, useState, useEffect } from 'react';
+import { Dimensions } from 'react-native';
 import SettingsContext from '../../settings/settingsContext';
 import { fontTypeface } from './fontTypeface';
 
 export const useDynamicStyles = (webviewRef) => {
+    const { width, height } = Dimensions.get("window");
+    const isPortrait = height >= width; // Determine orientation
+    const fontSizeUnit = isPortrait ? 'vh' : 'vw';
     const [settings] = useContext(SettingsContext);
-    const [fontSize, setFontSize] = useState(3.5);
-    const [titleFontSize, setTitleFontSize] = useState(4);
-    const [toggleFontSize, setToggleFontSize] = useState(3);
-    const [linkFontSize, setLinkFontSize] = useState(5);
+    const [fontSize, setFontSize] = useState('3.5 wv'); 
+    const [titleFontSize, setTitleFontSize] = useState('4 wv');
+    const [toggleFontSize, setToggleFontSize] = useState('3 wv');
+    const [linkFontSize, setLinkFontSize] = useState('3 wv');
     const [visibleLangues, setVisibleLangues] = useState([
         { label: 'English', value: 'English' , checked: true },
         { label: 'Arabic', value: 'Arabic' , checked: true },
@@ -19,10 +23,10 @@ export const useDynamicStyles = (webviewRef) => {
 
     useEffect(() => {
         if (settings.fontSize) {
-            setFontSize(settings.fontSize);
-            setTitleFontSize(parseFloat(settings.fontSize) + 0.5);
-            setLinkFontSize(parseFloat(settings.fontSize) + 2);
-            setToggleFontSize(parseFloat(settings.fontSize) - 1);
+            setFontSize(settings.fontSize + fontSizeUnit);
+            setTitleFontSize((parseFloat(settings.fontSize) + 0.5) + fontSizeUnit);
+            setLinkFontSize((parseFloat(settings.fontSize) + 2) + fontSizeUnit);
+            setToggleFontSize((parseFloat(settings.fontSize) - 1) + fontSizeUnit);
             webviewRef.current.injectJavaScript(`paginateTables();`);
             webviewRef.current.injectJavaScript(`clearOverlays()`);
             webviewRef.current.injectJavaScript(`adjustOverlay();`);
@@ -76,13 +80,13 @@ display: table;
 width: 100% !important;
 table-layout: fixed;
 border-collapse: separate;
-font-size: ${fontSize}vw;
+font-size: ${fontSize};
 }
 
 
 
 tbody {
-    font-size: ${fontSize}vw;
+    font-size: ${fontSize};
 }
 
 tr {
@@ -142,7 +146,7 @@ break-before: auto;
 
 
 .caption {
-    font-size: ${titleFontSize}vw;
+    font-size: ${titleFontSize};
     font-family: 'EB Garamond' !important;
     color: white !important;
     display: flex;
@@ -164,7 +168,7 @@ break-before: auto;
 .caption::before {
     content: "\\f056"; /* Font Awesome Unicode for plus icon */
     font-family: "Font Awesome 5 Free"; /* Font Awesome font family */
-    font-size: ${toggleFontSize}vw;
+    font-size: ${toggleFontSize};
     position: absolute; /* Ensure icon is positioned absolutely */
     left: 0; /* Align icon to the leftmost side of the screen */
     top: 50%; /* Vertically center the icon */
@@ -175,7 +179,7 @@ break-before: auto;
     content: "\\f055"; /* Font Awesome Unicode for minus icon */
     font-family: "Font Awesome 5 Free"; /* Font Awesome font family */
     font-weight: 900;
-    font-size: ${toggleFontSize}vw;
+    font-size: ${toggleFontSize};
     position: absolute; /* Ensure icon is positioned absolutely */
     left: 0; /* Align icon to the leftmost side of the screen */
     top: 50%; /* Vertically center the icon */
@@ -199,7 +203,7 @@ break-before: auto;
     color: #FDFD96 !important;
     display: flex !important;
     align-items: center !important; // vertical align
-    font-size: ${fontSize}vw !important;
+    font-size: ${fontSize} !important;
 
 }
 
@@ -207,7 +211,7 @@ break-before: auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: ${fontSize}vw;
+    font-size: ${fontSize};
     color: white !important;
     background-color: #614051 !important;
     font-weight: bold;
@@ -237,7 +241,7 @@ break-before: auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: ${linkFontSize}vw;
+    font-size: ${linkFontSize};
     color: red !important;
     background-color: 'black' !important;
     font-weight: bold;
@@ -267,7 +271,7 @@ break-before: auto;
 }
 
 h1 {
-    font-size: ${fontSize}vw !important;
+    font-size: ${fontSize} !important;
     text-align: center !important;
 }
 
@@ -275,7 +279,7 @@ body {
  overflow-horizontal: hidden;
  touch-action: none;
  color: white;
- font-size: ${fontSize}vw;
+ font-size: ${fontSize};
  width: 100% !important;
  margin-top: 0px;
  padding-top: 0px;
