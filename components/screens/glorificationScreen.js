@@ -1,6 +1,6 @@
 /** @format */
 
-import React, { useRef, useState, useContext } from "react";
+import React, { useRef, useState, useContext, useMemo } from "react";
 import RightMenuDrawer from "../navigation/BookDrawer";
 import { useDynamicStyles } from "../css/cssStyles";
 import { htmlRenderScript } from "../functions/jsScripts";
@@ -32,18 +32,17 @@ const GlorificationScreen = () => {
     )?.checked;
     const tableClass =  "";
     const tbodyClass = onePageSettings ? 'scaling-container' : "";
-
-  const body = renderHtml(
+  const body = useMemo(() => renderHtml(
     jsonData,
     pageTitle,
     tableClass,
     tbodyClass,
     variables
-  );
+  ), [jsonData, pageTitle, tableClass, tbodyClass, variables]);
 
-  // Generate HTML dynamically
+  // Generate HTML dynamically (memoized so drawer open/close doesn't remount WebView)
   const script = htmlRenderScript;
-  const html = getHtml(dynamicStyles, body, script);
+  const html = useMemo(() => getHtml(dynamicStyles, body, script), [dynamicStyles, body, script]);
 
   return (
     <RightMenuDrawer
