@@ -1,7 +1,7 @@
 import { useContext, useState, useEffect } from 'react';
 import { Dimensions } from 'react-native';
-import SettingsContext from '../../settings/settingsContext';
-import { fontTypeface } from './fontTypeface';
+import SettingsContext from '../settings/settingsContext';
+import { buildFontTypefaceCss, defaultFontTypeface } from '../components/css/fontTypeface';
 
 
 export const useDynamicStyles = (webviewRef) => {
@@ -13,6 +13,7 @@ export const useDynamicStyles = (webviewRef) => {
     const [titleFontSize, setTitleFontSize] = useState('4 wv');
     const [toggleFontSize, setToggleFontSize] = useState('3 wv');
     const [linkFontSize, setLinkFontSize] = useState('3 wv');
+    const [fontFaceCss, setFontFaceCss] = useState(defaultFontTypeface);
     const [visibleLangues, setVisibleLangues] = useState([
         { label: 'English', value: 'English' , checked: true },
         { label: 'Arabic', value: 'Arabic' , checked: true },
@@ -40,6 +41,18 @@ export const useDynamicStyles = (webviewRef) => {
         }
     }, [settings.fontSize, settings.languages]);
 
+    useEffect(() => {
+        let isMounted = true;
+        buildFontTypefaceCss()
+            .then((css) => {
+                if (isMounted) setFontFaceCss(css || defaultFontTypeface);
+            })
+            .catch(() => {
+                if (isMounted) setFontFaceCss(defaultFontTypeface);
+            });
+        return () => { isMounted = false; };
+    }, []);
+
     const cssStyles = `
 * {
     -webkit-touch-callout: none; /* iOS Safari */
@@ -55,7 +68,7 @@ export const useDynamicStyles = (webviewRef) => {
 }
 
 
-${fontTypeface}
+${fontFaceCss}
 
 html {
  background-color: black;
