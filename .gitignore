@@ -37,3 +37,7 @@ yarn-error.*
 
 # Google service account
 service-account.json
+# Google service-account credentials: never commit
+**/service-account*.json
+**/*service_account*.json
+**/google-play-credentials*.json
