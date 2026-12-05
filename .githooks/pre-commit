@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+if command -v python >/dev/null 2>&1; then runner=python; else runner=python3; fi
+exec "$runner" "$(git rev-parse --show-toplevel)/scripts/check_credentials.py" --staged
