@@ -43,3 +43,8 @@ service-account.json
 logs.txt
 log.json
 tmp.html
+
+# Google service-account credentials: never commit
+**/service-account*.json
+**/*service_account*.json
+**/google-play-credentials*.json
